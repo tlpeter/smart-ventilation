@@ -302,8 +302,25 @@ test('the app against a fake Home Assistant', async (t) => {
   await t.test('an unavailable sensor is a sensor problem', async () => {
     ha.setState('sensor.bath_humidity', 'unavailable');
     await until(async () => (await get('/api/status')).zones[1].state === 'fault', 'bathroom fault');
+  });
+
+  await t.test('a broken sensor: Boost now from the app still ventilates the room (#12)', async () => {
+    const bath = async () => (await get('/api/status')).zones[1];
+    const r = await post('/api/mode', { zone: (await bath()).id, mode: 'boost' });
+    assert.equal(r.status, 200);
+    await until(async () => (await bath()).state === 'boost', 'bathroom boost by hand');
+    const st = await get('/api/status');
+    assert.equal(st.zones[1].mode, 'boost');
+    assert.equal(st.actuators.find((a) => a.id === 'v_bath').advised, 100, 'bathroom valve open');
+    assert.equal(st.actuators.find((a) => a.id === 'unit').advised, 75, 'fan on boost');
+    await post('/api/mode', { zone: st.zones[1].id, mode: 'auto' });
+    await until(async () => (await bath()).state === 'afterrun', 'afterrun after the boost by hand');
+    await post('/api/mode', { zone: st.zones[1].id, mode: 'off' });
+    await until(async () => (await bath()).state === 'off', 'bathroom off');
+    await post('/api/mode', { zone: st.zones[1].id, mode: 'auto' });
+    await until(async () => (await bath()).state === 'fault', 'back to the sensor problem');
     ha.setState('sensor.bath_humidity', 60);
-    await until(async () => (await get('/api/status')).zones[1].state !== 'fault', 'bathroom recovered');
+    await until(async () => (await bath()).state !== 'fault', 'bathroom recovered');
   });
 
   await t.test('diagnostics download', async () => {

@@ -435,3 +435,40 @@ test('a room that is simply humid stays locked', () => {
   engine.evaluateZone({}, old, input(steady(83), 0));
   assert.equal(old.absLatch, true);
 });
+
+test('a broken sensor: boost by hand still works, with its afterrun (#12)', () => {
+  const broken = (m) => ({ now: T0 + m * MIN, humidity: { history: [], ok: false, problem: 'sensor.badkamer is unavailable' }, temperature: null, reference: null });
+  const cfg = { maxBoostMin: 30, afterrunMin: 5 };
+  const st = engine.newZoneState(T0);
+  engine.evaluateZone(cfg, st, broken(0));
+  assert.equal(st.state, 'fault');
+  st.mode = 'boost';
+  engine.evaluateZone(cfg, st, broken(1));
+  assert.equal(st.state, 'boost');
+  assert.equal(st.trigger, 'manual');
+  engine.evaluateZone(cfg, st, broken(20));
+  assert.equal(st.state, 'boost', 'the boost by hand keeps going without a sensor');
+  engine.evaluateZone(cfg, st, broken(31));
+  assert.equal(st.state, 'afterrun');
+  engine.evaluateZone(cfg, st, broken(33));
+  assert.equal(st.state, 'afterrun', 'the afterrun runs, the sensor is still broken');
+  assert.match(st.reason, /Afterrun after boost by hand/);
+  engine.evaluateZone(cfg, st, broken(37));
+  assert.equal(st.state, 'fault', 'after the afterrun: back to the sensor problem');
+  assert.equal(st.trigger, null);
+});
+
+test('a broken sensor: Auto during a boost by hand gives the afterrun, Off stops at once (#12)', () => {
+  const broken = (m) => ({ now: T0 + m * MIN, humidity: { history: [], ok: false, problem: 'unavailable' }, temperature: null, reference: null });
+  const st = engine.newZoneState(T0);
+  st.mode = 'boost';
+  engine.evaluateZone({}, st, broken(0));
+  st.mode = 'auto';
+  engine.evaluateZone({}, st, broken(5));
+  assert.equal(st.state, 'afterrun');
+  engine.evaluateZone({}, st, broken(6));
+  assert.equal(st.state, 'afterrun');
+  st.mode = 'off';
+  engine.evaluateZone({}, st, broken(7));
+  assert.equal(st.state, 'off');
+});

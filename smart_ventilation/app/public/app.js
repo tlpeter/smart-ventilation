@@ -117,6 +117,7 @@ async function renderHome() {
   if (goLive) goLive.onclick = (e) => { e.preventDefault(); goTo('settings', 'general'); };
   $$('[data-go-activity]', el).forEach((a) => { a.onclick = (ev) => { ev.preventDefault(); goTo('activity'); }; });
   $$('a[data-entity]', el).forEach((a) => { a.onclick = (ev) => { if (openMoreInfo(a.dataset.entity)) ev.preventDefault(); }; });
+  $$('button[data-mode]', el).forEach((b) => { b.onclick = () => setZoneMode(b.dataset.zone, b.dataset.mode, b); });
   for (const z of status.zones) drawChart(z.id);
 }
 
@@ -141,11 +142,45 @@ function zoneCard(z) {
       ${e.showers ? tile('Showers today', z.showersToday, [e.showers]) : `<a class="figure link" href="#" data-go-activity title="See the Activity log"><span>Showers today</span><b>${z.showersToday}</b></a>`}
     </div>
     ${devicesRow(z)}
+    ${zoneControls(z)}
     <div class="muted small">${since}</div>
     <div class="chart-head"><span class="small muted">${RANGE_TITLE[chartHours]}</span>${rangeButtons()}</div>
     <svg class="chart" id="chart-${esc(z.id)}" viewBox="0 0 600 170" role="img" aria-label="Humidity, ${RANGE_TITLE[chartHours].toLowerCase()}"></svg>
     <div class="legend"><span><i style="background:var(--accent)"></i>humidity</span>${f.dewPoint !== null ? '<span><i style="background:var(--dew)"></i>dew point (°C, right)</span>' : ''}<span><i style="background:var(--muted)"></i>reference</span>${chartHours === 3 ? '<span><i style="background:var(--warning)"></i>baseline</span>' : ''}<span><i style="background:color-mix(in srgb, var(--accent) 30%, transparent);height:8px"></i>boost</span><span><i style="background:color-mix(in srgb, var(--good) 30%, transparent);height:8px"></i>afterrun</span></div>
   </div>`;
+}
+
+// Buttons to steer a zone by hand: Boost now (or Stop boost), Auto, Off.
+// They also work when the zone has a sensor problem: then a boost by hand
+// is the only way to ventilate that room.
+function zoneControls(z) {
+  if (z.enabled === false) return '';
+  const mode = z.mode || 'auto';
+  const btn = (m, label, cls) => `<button class="${cls}" data-mode="${m}" data-zone="${esc(z.id)}" aria-pressed="${mode === m}">${label}</button>`;
+  const boost = mode === 'boost' ? btn('auto', 'Stop boost', 'secondary') : btn('boost', 'Boost now', 'primary');
+  const hint = z.state === 'fault' && mode !== 'boost'
+    ? '<div class="small warn">The sensor does not work, so this room is not ventilated on its own. Use Boost now to ventilate it by hand.</div>'
+    : '';
+  return `<div class="zone-controls">${boost}<span class="seg">${btn('auto', 'Auto', 'secondary')}${btn('off', 'Off', 'secondary')}</span></div>${hint}`;
+}
+
+async function setZoneMode(zone, mode, button) {
+  button.disabled = true;
+  try {
+    await api('/api/mode', { method: 'POST', body: JSON.stringify({ zone, mode }) });
+  } catch (err) {
+    alertBox(`Could not change the mode: ${err.message}`);
+  }
+  renderHome();
+}
+
+function alertBox(text) {
+  const el = $('#tab-home');
+  const div = document.createElement('div');
+  div.className = 'card small';
+  div.style.color = 'var(--bad)';
+  div.textContent = text;
+  el.prepend(div);
 }
 
 // The zone's own fan and valves: the position now, and where the app sets it

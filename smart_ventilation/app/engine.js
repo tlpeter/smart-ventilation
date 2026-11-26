@@ -201,6 +201,25 @@ function evaluateZone(cfgIn, st, input) {
     return result(st, before);
   }
 
+  // 0b. After a boost by hand, run the afterrun also when the sensor is
+  // broken. Without a sensor the app cannot see the room, so a boost by
+  // hand is the only way to ventilate it; the afterrun belongs to that.
+  if ((!hum.ok || h === null) && st.state === 'boost' && st.trigger === 'manual') {
+    go('afterrun', 'Boost by hand stopped');
+    return result(st, before);
+  }
+  if ((!hum.ok || h === null) && st.state === 'afterrun' && st.trigger === 'manual') {
+    if (now - st.since >= cfg.afterrunMin * MIN) {
+      go('fault', hum.problem || 'No humidity reading');
+      st.boostStart = null;
+      st.baseline = null;
+      st.trigger = null;
+      return result(st, before);
+    }
+    st.reason = `Afterrun after boost by hand (${hum.problem || 'no humidity reading'})`;
+    return result(st, before);
+  }
+
   // 1. An old reading must not turn ventilation off in a wet room. Keep
   // the running boost/afterrun and its baseline until reports return.
   // Missing or unavailable readings still go to fault, as before.

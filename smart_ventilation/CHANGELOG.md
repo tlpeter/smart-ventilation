@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.17-dev
+
+- New: buttons per zone on Home: **Boost now** (or **Stop boost**), **Auto** and **Off**. Before, you could only steer a zone by hand with the dashboard helpers. (#12)
+- A broken humidity sensor no longer blocks a boost by hand. The zone card then explains that the room is not ventilated on its own, and that Boost now still works. After a boost by hand the afterrun also runs when the sensor is broken; then the zone goes back to Sensor problem. (#12)
+- Tests: a boost by hand, Auto and Off with a broken sensor, in the logic and in the whole app.
+
 ## 0.3.16-dev
 
 - Smart Ventilation follows your Home Assistant theme, including its colours, card styling, font and light or dark mode, just like Smart Charging Planner and Smart Heating Planner.

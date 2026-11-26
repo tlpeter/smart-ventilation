@@ -175,3 +175,10 @@ pre.code { background: var(--surface); border: 1px solid var(--border); border-r
 .range button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; padding: 4px 10px; border-radius: 999px; cursor: pointer; }
 .range button[aria-pressed="true"] { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
 .range button:focus-visible { outline: 2px solid var(--accent); }
+
+/* Zone buttons: Boost now, Auto / Off */
+.zone-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 10px 0 6px; }
+.zone-controls .seg { display: inline-flex; background: var(--chip); border-radius: 999px; padding: 2px; }
+.zone-controls .seg button { background: transparent; color: var(--muted); border: 0; padding: 6px 14px; border-radius: 999px; }
+.zone-controls .seg button[aria-pressed="true"] { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
+.zone-controls button:disabled { opacity: 0.6; }
